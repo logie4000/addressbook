@@ -20,6 +20,14 @@ updates:
         - "@angular/*"
         - "@angular-devkit/*"
         - "@schematics/angular"
+    # Same packages for security fixes, which otherwise come one package
+    # per PR and would leave the Angular versions out of step.
+    angular-security:
+      applies-to: security-updates
+      patterns:
+        - "@angular/*"
+        - "@angular-devkit/*"
+        - "@schematics/angular"
   ignore:
     # New major versions of Angular need `ng update` to migrate the code,
     # which Dependabot can't do. Upgrade those by hand.
