@@ -54,7 +54,15 @@ describe('AuthService', () => {
       expect(service.email).toBe('ann@example.com');
 
       const leaveApp = spyOn(service as unknown as { leaveApp: (url: string) => void }, 'leaveApp');
+      const fetchSpy = spyOn(window, 'fetch').and.resolveTo(new Response(''));
+      oauth.getRefreshToken.and.returnValue('refresh-123');
       service.signOut();
+      // The refresh token is revoked at Cognito...
+      const [revokeUrl, init] = fetchSpy.calls.mostRecent().args;
+      expect(revokeUrl).toBe('https://addressbook-production-1.auth.us-east-1.amazoncognito.com/oauth2/revoke');
+      const body = init?.body as URLSearchParams;
+      expect(body.get('token')).toBe('refresh-123');
+      expect(body.get('client_id')).toBe('client123');
       // Tokens are cleared without the library's own redirect...
       expect(oauth.logOut.calls.mostRecent().args[0] as unknown).toBe(true);
       // ...and Cognito's /logout gets the client_id and logout_uri it needs.
@@ -133,6 +141,12 @@ describe('AuthService', () => {
       expect(oauth.initCodeFlow).not.toHaveBeenCalled();
     });
 
+    it('never shows error text from the address bar as-is', async () => {
+      await service.restoreSession('?error=Your+account+is+locked.+Call+555-0100');
+
+      expect(service.error).toBe('Something went wrong. Please try again.');
+    });
+
     it('signs in again once after a Google account is first linked', async () => {
       const linked = '?error_description=Already+found+an+entry+for+username+google_123+&error=invalid_request';
 
@@ -142,7 +156,7 @@ describe('AuthService', () => {
 
       await service.restoreSession(linked);
       expect(oauth.initCodeFlow).toHaveBeenCalledTimes(1);
-      expect(service.error).toContain('Already found an entry');
+      expect(service.error).toContain('Please sign in again');
     });
   });
 });

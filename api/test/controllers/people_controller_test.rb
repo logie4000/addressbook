@@ -158,6 +158,99 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "deleting a child deletes only that child" do
+    assert_difference("Person.count", -1) do
+      delete api_v1_person_url(@child), as: :json
+    end
+
+    assert_response :no_content
+    assert_nil Person.find(@child.id, raise_error: false)
+    assert Person.find(@person.id, raise_error: false)
+  end
+
+  test "updating a spouse changes only the spouse" do
+    patch api_v1_person_url(@spouse), params: { person: { firstName: "Robert" } }, as: :json
+    assert_response :success
+
+    assert_equal "Robert", Person.find(@spouse.id).firstName
+    assert_equal "Ann", Person.find(@person.id).firstName
+  end
+
+  # --- Nested records must belong to the household --------------------------
+
+  test "nested children can't reach someone outside the household" do
+    stranger = Person.create!(firstName: "Zed", lastName: "Other")
+
+    patch api_v1_person_url(@person), params: { person: {
+      children_attributes: [ { id: stranger.id, _destroy: "1" } ]
+    } }, as: :json
+    assert_response :not_found
+
+    assert Person.find(stranger.id, raise_error: false)
+  end
+
+  test "a nested address must be the person's own" do
+    other = Address.create!(street1: "9 Far Lane")
+
+    patch api_v1_person_url(@person), params: { person: {
+      address_attributes: { id: other.id, _destroy: "1" }
+    } }, as: :json
+    assert_response :not_found
+
+    assert Address.find(other.id, raise_error: false)
+  end
+
+  test "a nested spouse must be the person's own" do
+    stranger = Person.create!(firstName: "Zed", lastName: "Other")
+
+    patch api_v1_person_url(@person), params: { person: {
+      spouse_attributes: { id: stranger.id, firstName: "Changed" }
+    } }, as: :json
+    assert_response :not_found
+
+    assert_equal "Zed", Person.find(stranger.id).firstName
+  end
+
+  test "the spouse's children can be edited through the household head" do
+    @child.update_attributes!(parent_id: @spouse.id)
+
+    patch api_v1_person_url(@person), params: { person: {
+      children_attributes: [ { id: @child.id, firstName: "Calvin", lastName: "Zeta" } ]
+    } }, as: :json
+    assert_response :success
+
+    assert_equal "Calvin", Person.find(@child.id).firstName
+  end
+
+  # --- Size limits -----------------------------------------------------------
+
+  test "refuses more than the maximum number of children" do
+    children = Array.new(Person::MAX_CHILDREN + 1) { |i| { firstName: "Kid #{i}", lastName: "Zeta" } }
+
+    assert_no_difference("Person.count") do
+      patch api_v1_person_url(@person), params: { person: { children_attributes: children } }, as: :json
+    end
+
+    assert_response :unprocessable_content
+    assert_includes response.parsed_body.keys, "children"
+  end
+
+  test "refuses an overlong name" do
+    patch api_v1_person_url(@person), params: { person: { firstName: "A" * 101 } }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Ann", Person.find(@person.id).firstName
+  end
+
+  test "refuses overlong address comments" do
+    patch api_v1_person_url(@person), params: { person: {
+      address_attributes: { id: @address.id, comments: "x" * 5001 }
+    } }, as: :json
+
+    assert_response :unprocessable_content
+    assert_nil Address.find(@address.id).comments
+  end
+
   # --- Last sent through the household form (nested address) --------------
 
   test "should create a person with a nested address and a blank last sent" do

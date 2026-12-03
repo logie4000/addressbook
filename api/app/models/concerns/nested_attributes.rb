@@ -6,7 +6,9 @@
 #   *_attributes: { "0" => { ... }, "1" => { ... } }    (a list sent as a hash)
 #
 # A record with an id is updated (or destroyed when _destroy is truthy); a
-# record without one is built, unless the reject proc says to skip it.
+# record without one is built, unless the reject proc says to skip it. An id
+# must belong to a record already linked to this one (the +existing+ proc), so
+# a nested edit can't reach unrelated records; any other id is a 404.
 module NestedAttributes
   extend ActiveSupport::Concern
 
@@ -32,14 +34,16 @@ module NestedAttributes
     end
 
     # Returns [record, destroy?] for one nested hash, or nil when it is rejected.
-    # +existing+ finds a record by id; +reject+ decides whether to skip the hash.
-    def build_nested(model, attrs, reject:, existing: nil)
+    # +existing+ finds a linked record by id; +reject+ decides whether to skip the hash.
+    def build_nested(model, attrs, reject:, existing:)
       return nil if !destroy_flag?(attrs) && reject.call(attrs)
 
       fields = attrs.except("id", "_destroy")
 
       if attrs["id"].present?
-        record = existing&.call(attrs["id"]) || model.find(attrs["id"])
+        record = existing.call(attrs["id"])
+        raise Dynamoid::Errors::RecordNotFound, "#{model.name} #{attrs["id"]} is not linked to this record" if record.nil?
+
         record.assign_attributes(fields)
         [ record, destroy_flag?(attrs) ]
       elsif destroy_flag?(attrs)

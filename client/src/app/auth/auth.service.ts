@@ -24,6 +24,9 @@ export class AuthService {
   /** Cognito's sign-out page, which sends the browser back to the app. */
   private logoutUrl?: string;
 
+  /** Cognito's endpoint for revoking a refresh token, and the app's client id. */
+  private revoke?: { url: string; clientId: string };
+
   /** Whether the app can be used: always, when sign-in is turned off. */
   get signedIn(): boolean {
     return !this.enabled || this.hasSession;
@@ -69,6 +72,7 @@ export class AuthService {
     // OIDC-style parameters, which Cognito answers with "Client does not
     // exist", so signOut() goes here itself.
     this.logoutUrl = `https://${auth.domain}/logout?client_id=${encodeURIComponent(auth.clientId)}&logout_uri=${encodeURIComponent(appUrl)}`;
+    this.revoke = { url: `https://${auth.domain}/oauth2/revoke`, clientId: auth.clientId };
 
     const params = new URLSearchParams(search);
     const problem = params.get('error_description') || params.get('error');
@@ -81,7 +85,7 @@ export class AuthService {
         await this.startSignIn();
         return;
       }
-      this.error = problem.replace(/^PreSignUp failed with error\s*/i, '').trim();
+      this.error = signInErrorMessage(problem);
       return;
     }
 
@@ -129,8 +133,23 @@ export class AuthService {
     return this.enabled ? this.oauth.getIdentityClaims()?.['email'] : undefined;
   }
 
-  /** Forgets the tokens, then signs out of Cognito's session too. */
+  /**
+   * Revokes the refresh token (so a copy of it stops working), forgets the
+   * tokens, then signs out of Cognito's session too.
+   */
   signOut(): void {
+    const refreshToken = this.oauth.getRefreshToken();
+    if (refreshToken && this.revoke) {
+      // keepalive lets the request finish while the page navigates away.
+      fetch(this.revoke.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: refreshToken, client_id: this.revoke.clientId }),
+        keepalive: true,
+      }).catch(() => {
+        // Signing out goes ahead; the token still expires on its own.
+      });
+    }
     this.oauth.logOut(true);
     if (this.logoutUrl) {
       this.leaveApp(this.logoutUrl);
@@ -141,4 +160,19 @@ export class AuthService {
   protected leaveApp(url: string): void {
     window.location.assign(url);
   }
+}
+
+/**
+ * The message shown when sign-in was refused. Only known causes are named:
+ * the error text comes from the address bar, so showing it as-is would let a
+ * crafted link put any words on this page.
+ */
+export function signInErrorMessage(problem: string): string {
+  if (/has not been invited/i.test(problem)) {
+    return 'This Google account has not been invited to the address book.';
+  }
+  if (/already found an entry for username/i.test(problem)) {
+    return 'Your Google account is now linked to your address book account. Please sign in again.';
+  }
+  return 'Something went wrong. Please try again.';
 }

@@ -7,8 +7,9 @@ services:
     user: root
     volumes:
       - "addressbook_dynamodb:/home/dynamodblocal/data"
+    # Only reachable from this computer: DynamoDB Local has no sign-in.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     networks:
       - teapothill
 
@@ -17,8 +18,10 @@ services:
       context: ./api
       dockerfile: Dockerfile.production
     image: "address_book.api:latest"
+    # Only reachable from this computer: outside AWS nothing checks sign-in,
+    # so anyone who can reach this port can read and change everything.
     ports:
-      - "8283:80"
+      - "127.0.0.1:8283:80"
     networks:
       - teapothill
     env_file:
@@ -36,7 +39,7 @@ services:
       dockerfile: Dockerfile
     image: "address_book.client:latest"
     ports:
-      - "8280:80"
+      - "127.0.0.1:8280:80"
     networks: 
       - teapothill
     depends_on:

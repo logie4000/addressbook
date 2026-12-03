@@ -65,6 +65,14 @@ describe('householdToVCard', () => {
     expect(unfolded).toContain('Ünïcödé '.repeat(12).trim());
   });
 
+  it('turns every kind of line break into \\n, so a value cannot add its own fields', () => {
+    const card = householdToVCard({ ...base, comments: 'one\rEMAIL:x@example.com\ntwo\r\nthree' });
+
+    const unfolded = card.replace(/\r\n /g, '');
+    expect(unfolded).toContain('one\\nEMAIL:x@example.com\\ntwo\\nthree');
+    expect(card).not.toMatch(/\rEMAIL/);
+  });
+
   it('joins several households', () => {
     expect(householdsToVCard([base, base]).match(/BEGIN:VCARD/g)?.length).toBe(2);
   });
