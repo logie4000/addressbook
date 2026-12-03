@@ -1,5 +1,6 @@
 class Api::V1::PeopleController < ApplicationController
-  before_action :set_person, only: %i[ show update destroy ]
+  before_action :set_household_head, only: %i[ show ]
+  before_action :set_person, only: %i[ update destroy ]
 
   INDEX_FIELDS = %w[ id firstName lastName suffix spouse_id address_id ].freeze
   ADDRESS_FIELDS = %w[ id street1 street2 city state zip ].freeze
@@ -30,7 +31,7 @@ class Api::V1::PeopleController < ApplicationController
   # GET /people/1
   #
   # Shows the person's household: asking for a spouse or child returns the
-  # household head (see set_person).
+  # household head (see set_household_head).
   def show
     address = @person.address
     spouse = @person.spouse
@@ -88,9 +89,14 @@ class Api::V1::PeopleController < ApplicationController
   end
 
   private
-    # Use callbacks to share common setup or constraints between actions.
+    # Changes and deletes act on exactly the person asked for.
     def set_person
       @person = Person.find(params.expect(:id))
+    end
+
+    # Showing a spouse or child shows the whole household, through its head.
+    def set_household_head
+      set_person
       if @person.parent
         @person = @person.parent
       end

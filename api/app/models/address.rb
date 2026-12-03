@@ -21,6 +21,9 @@ class Address
 
   before_destroy :destroy_residents
   validate :last_sent_is_a_date
+  validates :street1, :street2, :city, length: { maximum: 200 }
+  validates :state, :zip, length: { maximum: 50 }
+  validates :comments, length: { maximum: 5000 }
 
   # A bare year (2024 or "2024") means December 21 of that year; see SentDate.
   def self.sent_date(value)

@@ -24,7 +24,11 @@ class Person
   global_secondary_index hash_key: :parent_id, name: "parent_id-index", projected_attributes: :all
   global_secondary_index hash_key: :address_id, name: "address_id-index", projected_attributes: :all
 
+  # Limits keep one request from writing huge records or thousands of rows.
+  MAX_CHILDREN = 20
+  validates :firstName, :lastName, :suffix, length: { maximum: 100 }
   validate :nested_address_is_valid
+  validate :not_too_many_children
   before_save :save_nested_belongs_to
   after_save :save_nested_children
   before_destroy :clear_references_to_self
@@ -84,8 +88,15 @@ class Person
   end
 
   def children_attributes=(list)
-    @pending_children = nested_list(list).filter_map do |attrs|
-      build_nested(Person, attrs, reject: ->(a) { validate_child(a) })
+    list = nested_list(list)
+    @too_many_children = list.size > MAX_CHILDREN
+    return if @too_many_children
+
+    # A household shown through its head may list the spouse's children.
+    linked = children + Array(spouse&.children)
+    @pending_children = list.filter_map do |attrs|
+      build_nested(Person, attrs, reject: ->(a) { validate_child(a) },
+                   existing: ->(id) { linked.find { |child| child.id == id } })
     end
   end
 
@@ -112,6 +123,10 @@ class Person
       return if record.nil? || destroy || record.valid?
 
       record.errors.each { |error| errors.add(:"address.#{error.attribute}", error.message) }
+    end
+
+    def not_too_many_children
+      errors.add(:children, "can't be more than #{MAX_CHILDREN}") if @too_many_children
     end
 
     # Address and spouse are saved first so their ids can be stored on this person.
