@@ -120,10 +120,18 @@ Things to know:
 - **Undoing a bad deploy:** open the merged pull request on GitHub, click
   **Revert**, and merge the pull request it creates. That deploys the
   previous version. Data in DynamoDB is not rolled back.
-- **The deploy role is powerful.** Anything that can update a stack which
-  creates IAM roles could, in principle, give itself more access in your
-  account. What keeps it safe is that only `main`, through the `production`
-  environment, can use it, which is why step 2 matters.
+- **The deploy role is fenced in.** Anything that can update a stack which
+  creates IAM roles could try to give itself more access in your account. To
+  stop that, every role CloudFormation creates must carry a *permissions
+  boundary*, `addressbook-production-function-boundary`: a ceiling that no
+  policy on the role can raise. So a bad commit could at worst reach what the
+  functions already reach (the address book tables and this stage's SSM
+  parameters), not take over the account. Only `main`, through the
+  `production` environment, can deploy at all, which is why step 2 matters.
+- **A function that needs a new AWS permission** needs it in two places:
+  the function's `Policies` in `template.yaml`, and the `FunctionBoundary`
+  policy in `deploy/github-deploy-role.yaml`. Update the role stack (the
+  command in step 1) before merging, or the deploy fails and rolls back.
 
 ### One-time setup
 
