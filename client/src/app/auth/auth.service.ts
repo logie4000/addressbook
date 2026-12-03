@@ -7,6 +7,9 @@ import { RUNTIME_CONFIG } from './runtime-config';
  * authorization code flow with PKCE. Once signed in, the OAuth library
  * attaches the access token to every request under /api, and API Gateway
  * rejects requests without a valid one.
+ *
+ * Visitors who aren't signed in see the landing page; sign-in starts only
+ * when they press its Sign in button.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -15,6 +18,13 @@ export class AuthService {
 
   /** Why the last sign-in attempt was refused, shown instead of the app. */
   error?: string;
+
+  private hasSession = false;
+
+  /** Whether the app can be used: always, when sign-in is turned off. */
+  get signedIn(): boolean {
+    return !this.enabled || this.hasSession;
+  }
 
   get enabled(): boolean {
     return !!this.config.auth;
@@ -27,10 +37,11 @@ export class AuthService {
   }
 
   /**
-   * Completes a sign-in redirect, or sends the user to sign in. `search` is
-   * the page's query string, where Cognito puts the result of a sign-in.
+   * Completes a sign-in redirect, or picks up the session from an earlier
+   * visit, without sending anyone to the sign-in page. `search` is the
+   * page's query string, where Cognito puts the result of a sign-in.
    */
-  async signIn(search = window.location.search): Promise<void> {
+  async restoreSession(search = window.location.search): Promise<void> {
     const auth = this.config.auth;
     if (!auth) {
       return;
@@ -69,7 +80,19 @@ export class AuthService {
       return;
     }
 
-    await this.oauth.loadDiscoveryDocumentAndLogin();
+    await this.oauth.loadDiscoveryDocumentAndTryLogin();
+    if (!this.validTokens() && this.oauth.getRefreshToken()) {
+      try {
+        await this.oauth.refreshToken();
+      } catch {
+        // The refresh token has expired too: they'll sign in again.
+      }
+    }
+    this.hasSession = this.validTokens();
+  }
+
+  private validTokens(): boolean {
+    return this.oauth.hasValidAccessToken() && this.oauth.hasValidIdToken();
   }
 
   /** Sends the user to the sign-in page again, e.g. after an error. */
