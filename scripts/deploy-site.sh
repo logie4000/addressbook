@@ -24,10 +24,14 @@ USER_POOL_ID="$(output UserPoolId)"
 CLIENT_ID="$(output UserPoolClientId)"
 COGNITO_DOMAIN="$(output CognitoDomain)"
 
-echo "== Building the client"
+# SKIP_BUILD=1 publishes an existing build (the deploy workflow builds before
+# signing in to AWS, so no dependency code runs with AWS credentials).
 cd "$ROOT/client"
-npm ci
-npx ng build --configuration production
+if [ -z "${SKIP_BUILD:-}" ]; then
+  echo "== Building the client"
+  npm ci
+  npx ng build --configuration production
+fi
 DIST="$ROOT/client/dist/addressbook/browser"
 
 # The app reads its sign-in settings from config.json at startup, so nothing

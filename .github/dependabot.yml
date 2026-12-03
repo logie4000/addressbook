@@ -1,17 +1,28 @@
 # Dependabot opens a pull request each week for outdated dependencies.
-# CI runs on each one; merge the ones that pass.
+# CI runs on each one; minor and patch updates merge and deploy by themselves
+# (dependabot-automerge.yml).
+#
+# cooldown: wait a week after a release before proposing it (a month for
+# majors). Hijacked package releases are usually caught and pulled within days,
+# so this keeps them out of production. Security updates are never delayed.
 version: 2
 updates:
 - package-ecosystem: bundler
   directory: "/api"
   schedule:
     interval: weekly
+  cooldown:
+    default-days: 7
+    semver-major-days: 30
   open-pull-requests-limit: 10
 
 - package-ecosystem: npm
   directory: "/client"
   schedule:
     interval: weekly
+  cooldown:
+    default-days: 7
+    semver-major-days: 30
   open-pull-requests-limit: 10
   groups:
     # Angular's packages must move together, so update them in one PR.
@@ -53,10 +64,14 @@ updates:
     - "/client"
   schedule:
     interval: weekly
+  cooldown:
+    default-days: 7
   open-pull-requests-limit: 5
 
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
     interval: weekly
+  cooldown:
+    default-days: 7
   open-pull-requests-limit: 10
