@@ -57,9 +57,12 @@ jobs:
       url: https://addressbook.specialbrew.net
     steps:
       - name: Check out the commit CI tested
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Don't leave a token in .git/config while the builds run. Only the
+          # tagging step at the end gets one.
+          persist-credentials: false
 
       # If main has moved on since this CI run started, a newer deploy will
       # follow, so don't put an older commit live on top of it.
@@ -74,32 +77,51 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Sign in to AWS
-        if: steps.latest.outputs.deploy == 'true'
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
-          role-session-name: github-deploy-${{ github.run_id }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      # --- API and stack ------------------------------------------------------
+      # --- Build everything first ---------------------------------------------
+      # Dependencies' install scripts and build tools run here, before the job
+      # has any AWS credentials, so a bad package can't use them.
 
       - name: Set up the SAM CLI
         if: steps.latest.outputs.deploy == 'true'
-        uses: aws-actions/setup-sam@v3
+        uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52 # v3
         with:
           use-installer: true
 
       # sam build needs the same Python as the pre sign-up function's runtime.
       - name: Set up Python
         if: steps.latest.outputs.deploy == 'true'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
       - name: sam build
         if: steps.latest.outputs.deploy == 'true'
         run: sam build
+
+      - name: Set up Node.js
+        if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Build the website
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: client
+        run: |
+          npm ci
+          npx ng build --configuration production
+
+      # --- Deploy ---------------------------------------------------------------
+
+      - name: Sign in to AWS
+        if: steps.latest.outputs.deploy == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          role-session-name: github-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: sam deploy
         if: steps.latest.outputs.deploy == 'true'
@@ -109,18 +131,10 @@ jobs:
           --no-fail-on-empty-changeset
           --role-arn "$CLOUDFORMATION_ROLE_ARN"
 
-      # --- Website --------------------------------------------------------------
-
-      - name: Set up Node.js
-        if: steps.latest.outputs.deploy == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-
       - name: Publish the website
         if: steps.latest.outputs.deploy == 'true'
+        env:
+          SKIP_BUILD: "1" # built above, before signing in
         run: scripts/deploy-site.sh
 
       # Marks what is live: a permanent tag per deploy (deploy-<date>-<run>)
@@ -130,7 +144,9 @@ jobs:
         if: steps.latest.outputs.deploy == 'true'
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           tag="deploy-$(date -u +%Y-%m-%d)-${{ github.run_number }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
