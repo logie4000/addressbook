@@ -10,8 +10,10 @@
 # GitHub", for the one-time setup.
 #
 # Dependabot's minor and patch updates merge by themselves once CI passes
-# (dependabot-automerge.yml), so they deploy by themselves too, unless the
-# production environment requires a reviewer.
+# (dependabot-automerge.yml). They deploy by themselves too, unless the
+# production environment requires a reviewer, but only when that workflow
+# has the auto-merge App's token: a merge made with GITHUB_TOKEN doesn't
+# start CI on main, so this workflow never runs for it.
 name: Deploy
 
 on:

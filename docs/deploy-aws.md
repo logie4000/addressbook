@@ -114,7 +114,7 @@ site; CloudFormation makes the actual changes using a second role,
 Things to know:
 
 - **Every merge goes live.** That includes Dependabot's minor and patch
-  updates, which merge themselves once CI passes. To check each deploy
+  updates, which merge themselves once CI passes (with step 3 below done). To check each deploy
   first, turn on **Required reviewers** in step 2 below; GitHub then emails
   you and waits for a click before deploying.
 - **Undoing a bad deploy:** open the merged pull request on GitHub, click
@@ -156,6 +156,31 @@ Things to know:
 
    Create it before merging the workflow. If GitHub creates it on the first
    run instead, it has no rules.
+
+3. **Let Dependabot's merges start a deploy.** Dependabot's minor and patch
+   updates are merged by a workflow, and GitHub doesn't start CI (and so
+   Deploy) for a merge made with a workflow's built-in token. Give the
+   workflow its own GitHub App instead:
+   - Go to your GitHub **Settings > Developer settings > GitHub Apps > New
+     GitHub App**. Name it something like `addressbook-automerge`, enter any
+     homepage URL (the repository's is fine), and untick **Webhook >
+     Active**.
+   - Under **Repository permissions**, set **Contents** to **Read and write**
+     and **Pull requests** to **Read and write**. Leave **Where can this
+     GitHub App be installed?** on **Only on this account**, and click
+     **Create GitHub App**.
+   - Note the **App ID** at the top of the page. Under **Private keys**, click
+     **Generate a private key**; a `.pem` file downloads.
+   - Click **Install App** in the left menu, then **Install**, choose **Only
+     select repositories**, pick `addressbook`, and click **Install**.
+   - In the repository, open **Settings > Secrets and variables >
+     Dependabot** (not **Actions**: workflows started by Dependabot can only
+     read Dependabot secrets) and add two secrets: `AUTOMERGE_APP_ID` with the
+     App ID, and `AUTOMERGE_APP_PRIVATE_KEY` with the whole contents of the
+     `.pem` file. Then delete the `.pem` file.
+
+   Without this step Dependabot's updates still merge, but they go live only
+   with the next merge you make yourself or a manual Deploy run.
 
 After that, every merge to `main` deploys by itself. Watch it under
 **Actions > Deploy**.
