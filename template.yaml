@@ -63,6 +63,9 @@ Globals:
   Function:
     Timeout: 30
     MemorySize: 1024
+    # Created by deploy/github-deploy-role.yaml: the most any function role
+    # may ever do. The deploy role refuses to create roles without it.
+    PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/addressbook-${StageName}-function-boundary
 
 Resources:
   # --- Data ------------------------------------------------------------------
