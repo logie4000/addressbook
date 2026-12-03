@@ -21,6 +21,9 @@ export class AuthService {
 
   private hasSession = false;
 
+  /** Cognito's sign-out page, which sends the browser back to the app. */
+  private logoutUrl?: string;
+
   /** Whether the app can be used: always, when sign-in is turned off. */
   get signedIn(): boolean {
     return !this.enabled || this.hasSession;
@@ -55,15 +58,17 @@ export class AuthService {
       responseType: 'code',
       scope: 'openid email profile',
       redirectUri: appUrl,
-      postLogoutRedirectUri: appUrl,
-      // Cognito's discovery document has no end_session_endpoint.
-      logoutUrl: `https://${auth.domain}/logout?client_id=${encodeURIComponent(auth.clientId)}&logout_uri=${encodeURIComponent(appUrl)}`,
       // Cognito serves its endpoints from a different host than the issuer.
       strictDiscoveryDocumentValidation: false,
       // Renew tokens with the refresh token rather than a hidden iframe.
       useSilentRefresh: false,
     });
     this.oauth.setupAutomaticSilentRefresh();
+    // Cognito's /logout needs client_id and logout_uri. The OAuth library
+    // would instead use the discovery document's end_session_endpoint with
+    // OIDC-style parameters, which Cognito answers with "Client does not
+    // exist", so signOut() goes here itself.
+    this.logoutUrl = `https://${auth.domain}/logout?client_id=${encodeURIComponent(auth.clientId)}&logout_uri=${encodeURIComponent(appUrl)}`;
 
     const params = new URLSearchParams(search);
     const problem = params.get('error_description') || params.get('error');
@@ -124,7 +129,16 @@ export class AuthService {
     return this.enabled ? this.oauth.getIdentityClaims()?.['email'] : undefined;
   }
 
+  /** Forgets the tokens, then signs out of Cognito's session too. */
   signOut(): void {
-    this.oauth.logOut();
+    this.oauth.logOut(true);
+    if (this.logoutUrl) {
+      this.leaveApp(this.logoutUrl);
+    }
+  }
+
+  // Kept separate so tests can stop the page from navigating away.
+  protected leaveApp(url: string): void {
+    window.location.assign(url);
   }
 }

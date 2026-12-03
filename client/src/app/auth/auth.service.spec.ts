@@ -49,13 +49,19 @@ describe('AuthService', () => {
       expect(settings.issuer).toBe('https://cognito-idp.us-east-1.amazonaws.com/us-east-1_ABC');
       expect(settings.clientId).toBe('client123');
       expect(settings.responseType).toBe('code');
-      expect(settings.logoutUrl).toContain('https://addressbook-production-1.auth.us-east-1.amazoncognito.com/logout?client_id=client123');
       expect(oauth.loadDiscoveryDocumentAndTryLogin).toHaveBeenCalled();
       expect(service.signedIn).toBeTrue();
       expect(service.email).toBe('ann@example.com');
 
+      const leaveApp = spyOn(service as unknown as { leaveApp: (url: string) => void }, 'leaveApp');
       service.signOut();
-      expect(oauth.logOut).toHaveBeenCalled();
+      // Tokens are cleared without the library's own redirect...
+      expect(oauth.logOut.calls.mostRecent().args[0] as unknown).toBe(true);
+      // ...and Cognito's /logout gets the client_id and logout_uri it needs.
+      const url = new URL(leaveApp.calls.mostRecent().args[0]);
+      expect(url.origin + url.pathname).toBe('https://addressbook-production-1.auth.us-east-1.amazoncognito.com/logout');
+      expect(url.searchParams.get('client_id')).toBe('client123');
+      expect(url.searchParams.get('logout_uri')).toBe(new URL('.', document.baseURI).href);
     });
 
     it('leaves a visitor signed out without sending them to sign in', async () => {
