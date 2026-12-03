@@ -30,8 +30,8 @@ export const appConfig: ApplicationConfig = {
         sendAccessToken: true,
       },
     }),
-    // Make sure the user is signed in before the app starts.
-    provideAppInitializer(() => inject(AuthService).signIn()),
+    // Finish a sign-in, or pick up an earlier one, before the first page shows.
+    provideAppInitializer(() => inject(AuthService).restoreSession()),
     {
       provide: APP_BASE_HREF,
       useFactory: getBaseHref,

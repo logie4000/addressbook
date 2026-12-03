@@ -9,39 +9,89 @@ describe('AuthService', () => {
     const service = TestBed.inject(AuthService);
 
     expect(service.enabled).toBeFalse();
-    await expectAsync(service.signIn()).toBeResolved();
+    expect(service.signedIn).toBeTrue();
+    await expectAsync(service.restoreSession()).toBeResolved();
     expect(service.email).toBeUndefined();
   });
 
-  it('configures Cognito and starts sign-in when auth settings are present', async () => {
-    const oauth = jasmine.createSpyObj<OAuthService>('OAuthService',
-      ['configure', 'setupAutomaticSilentRefresh', 'loadDiscoveryDocumentAndLogin', 'getIdentityClaims', 'logOut']);
-    oauth.loadDiscoveryDocumentAndLogin.and.resolveTo(true);
-    oauth.getIdentityClaims.and.returnValue({ email: 'ann@example.com' });
+  describe('with auth settings', () => {
+    let oauth: jasmine.SpyObj<OAuthService>;
+    let service: AuthService;
 
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: OAuthService, useValue: oauth },
-        { provide: RUNTIME_CONFIG, useValue: { auth: {
-          region: 'us-east-1', userPoolId: 'us-east-1_ABC', clientId: 'client123',
-          domain: 'addressbook-production-1.auth.us-east-1.amazoncognito.com',
-        } } },
-      ],
+    beforeEach(() => {
+      oauth = jasmine.createSpyObj<OAuthService>('OAuthService',
+        ['configure', 'setupAutomaticSilentRefresh', 'loadDiscoveryDocumentAndTryLogin',
+         'loadDiscoveryDocumentAndLogin', 'hasValidAccessToken', 'hasValidIdToken',
+         'getRefreshToken', 'refreshToken', 'getIdentityClaims', 'logOut']);
+      oauth.loadDiscoveryDocumentAndTryLogin.and.resolveTo(true);
+      oauth.getIdentityClaims.and.returnValue({ email: 'ann@example.com' });
+
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: OAuthService, useValue: oauth },
+          { provide: RUNTIME_CONFIG, useValue: { auth: {
+            region: 'us-east-1', userPoolId: 'us-east-1_ABC', clientId: 'client123',
+            domain: 'addressbook-production-1.auth.us-east-1.amazoncognito.com',
+          } } },
+        ],
+      });
+      service = TestBed.inject(AuthService);
     });
-    const service = TestBed.inject(AuthService);
 
-    await service.signIn('');
+    it('configures Cognito and picks up an existing session', async () => {
+      oauth.hasValidAccessToken.and.returnValue(true);
+      oauth.hasValidIdToken.and.returnValue(true);
 
-    const settings = oauth.configure.calls.mostRecent().args[0];
-    expect(settings.issuer).toBe('https://cognito-idp.us-east-1.amazonaws.com/us-east-1_ABC');
-    expect(settings.clientId).toBe('client123');
-    expect(settings.responseType).toBe('code');
-    expect(settings.logoutUrl).toContain('https://addressbook-production-1.auth.us-east-1.amazoncognito.com/logout?client_id=client123');
-    expect(oauth.loadDiscoveryDocumentAndLogin).toHaveBeenCalled();
-    expect(service.email).toBe('ann@example.com');
+      expect(service.signedIn).toBeFalse();
+      await service.restoreSession('');
 
-    service.signOut();
-    expect(oauth.logOut).toHaveBeenCalled();
+      const settings = oauth.configure.calls.mostRecent().args[0];
+      expect(settings.issuer).toBe('https://cognito-idp.us-east-1.amazonaws.com/us-east-1_ABC');
+      expect(settings.clientId).toBe('client123');
+      expect(settings.responseType).toBe('code');
+      expect(settings.logoutUrl).toContain('https://addressbook-production-1.auth.us-east-1.amazoncognito.com/logout?client_id=client123');
+      expect(oauth.loadDiscoveryDocumentAndTryLogin).toHaveBeenCalled();
+      expect(service.signedIn).toBeTrue();
+      expect(service.email).toBe('ann@example.com');
+
+      service.signOut();
+      expect(oauth.logOut).toHaveBeenCalled();
+    });
+
+    it('leaves a visitor signed out without sending them to sign in', async () => {
+      oauth.hasValidAccessToken.and.returnValue(false);
+      oauth.hasValidIdToken.and.returnValue(false);
+      oauth.getRefreshToken.and.returnValue(null as unknown as string);
+
+      await service.restoreSession('');
+
+      expect(service.signedIn).toBeFalse();
+      expect(oauth.loadDiscoveryDocumentAndLogin).not.toHaveBeenCalled();
+      expect(oauth.refreshToken).not.toHaveBeenCalled();
+    });
+
+    it('renews an expired session with the refresh token', async () => {
+      let refreshed = false;
+      oauth.hasValidAccessToken.and.callFake(() => refreshed);
+      oauth.hasValidIdToken.and.callFake(() => refreshed);
+      oauth.getRefreshToken.and.returnValue('refresh-123');
+      oauth.refreshToken.and.callFake(async () => { refreshed = true; return {} as never; });
+
+      await service.restoreSession('');
+
+      expect(oauth.refreshToken).toHaveBeenCalled();
+      expect(service.signedIn).toBeTrue();
+    });
+
+    it('stays signed out when the refresh token has expired too', async () => {
+      oauth.hasValidAccessToken.and.returnValue(false);
+      oauth.hasValidIdToken.and.returnValue(false);
+      oauth.getRefreshToken.and.returnValue('refresh-123');
+      oauth.refreshToken.and.rejectWith(new Error('invalid_grant'));
+
+      await expectAsync(service.restoreSession('')).toBeResolved();
+      expect(service.signedIn).toBeFalse();
+    });
   });
 
   describe('when Cognito returns an error', () => {
@@ -50,7 +100,7 @@ describe('AuthService', () => {
 
     beforeEach(() => {
       oauth = jasmine.createSpyObj<OAuthService>('OAuthService',
-        ['configure', 'setupAutomaticSilentRefresh', 'loadDiscoveryDocumentAndLogin',
+        ['configure', 'setupAutomaticSilentRefresh', 'loadDiscoveryDocumentAndTryLogin',
          'loadDiscoveryDocument', 'initCodeFlow']);
       oauth.loadDiscoveryDocument.and.resolveTo({} as never);
       TestBed.configureTestingModule({
@@ -69,22 +119,22 @@ describe('AuthService', () => {
     afterEach(() => sessionStorage.removeItem('auth.linkRetried'));
 
     it('shows why sign-in was refused instead of looping back to sign in', async () => {
-      await service.signIn('?error_description=PreSignUp+failed+with+error+' +
+      await service.restoreSession('?error_description=PreSignUp+failed+with+error+' +
         'This+Google+account+has+not+been+invited+to+the+address+book.+&error=invalid_request');
 
       expect(service.error).toBe('This Google account has not been invited to the address book.');
-      expect(oauth.loadDiscoveryDocumentAndLogin).not.toHaveBeenCalled();
+      expect(oauth.loadDiscoveryDocumentAndTryLogin).not.toHaveBeenCalled();
       expect(oauth.initCodeFlow).not.toHaveBeenCalled();
     });
 
     it('signs in again once after a Google account is first linked', async () => {
       const linked = '?error_description=Already+found+an+entry+for+username+google_123+&error=invalid_request';
 
-      await service.signIn(linked);
+      await service.restoreSession(linked);
       expect(oauth.initCodeFlow).toHaveBeenCalledTimes(1);
       expect(service.error).toBeUndefined();
 
-      await service.signIn(linked);
+      await service.restoreSession(linked);
       expect(oauth.initCodeFlow).toHaveBeenCalledTimes(1);
       expect(service.error).toContain('Already found an entry');
     });

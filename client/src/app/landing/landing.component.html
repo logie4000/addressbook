@@ -1,0 +1,33 @@
+<section class="hero">
+  <h1>Every address you send cards to, in one place</h1>
+  <p class="lead">
+    Address Book keeps the households you write to, the people in them, and when
+    you last sent each one a card.
+  </p>
+  <button type="button" class="sign-in" (click)="auth.startSignIn()">
+    <app-icon name="sign-in" />
+    Sign in
+  </button>
+  <p class="invite-note">
+    Address Book is private and by invitation only. If you've been invited, sign
+    in with your email address or your Google account.
+  </p>
+</section>
+
+<ul class="features">
+  <li>
+    <app-icon name="cards" />
+    <h2>Households and people</h2>
+    <p>Each address keeps its household together: the addressee, a spouse and the children.</p>
+  </li>
+  <li>
+    <app-icon name="mail" />
+    <h2>Cards sent</h2>
+    <p>Mark an address when its card goes out, and see at a glance who hasn't had one this year.</p>
+  </li>
+  <li>
+    <app-icon name="print" />
+    <h2>Print and export</h2>
+    <p>Print a compact list, or export to vCard for Google Contacts or to JSON for safekeeping.</p>
+  </li>
+</ul>

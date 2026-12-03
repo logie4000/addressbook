@@ -5,8 +5,8 @@
   </div>
 } @else {
   <header class="titlebar">
-    <a class="app-title" routerLink="/addresses">{{ title }}</a>
-    @if (auth.enabled) {
+    <a class="app-title" routerLink="/">{{ title }}</a>
+    @if (auth.enabled && auth.signedIn) {
       <div class="session">
         <span class="email">{{ auth.email }}</span>
         <button type="button" class="sign-out" title="Sign out" aria-label="Sign out" (click)="auth.signOut()"><app-icon name="sign-out" /></button>
@@ -14,14 +14,21 @@
     }
   </header>
 
-  <div class="layout">
-    <nav class="sidebar" aria-label="Main">
-      <a routerLink="/addresses" routerLinkActive="active" ariaCurrentWhenActive="page">Addresses</a>
-      <a routerLink="/people" routerLinkActive="active" ariaCurrentWhenActive="page">People</a>
-    </nav>
+  @if (auth.signedIn) {
+    <div class="layout">
+      <nav class="sidebar" aria-label="Main">
+        <a routerLink="/addresses" routerLinkActive="active" ariaCurrentWhenActive="page">Addresses</a>
+        <a routerLink="/people" routerLinkActive="active" ariaCurrentWhenActive="page">People</a>
+      </nav>
 
-    <main class="content">
+      <main class="content">
+        <router-outlet />
+      </main>
+    </div>
+  } @else {
+    <!-- Visitors who aren't signed in: the landing page, without the menu. -->
+    <main class="landing">
       <router-outlet />
     </main>
-  </div>
+  }
 }

@@ -117,6 +117,13 @@
   }
 }
 
+/* --- Landing page (signed out) ------------------------------------------ */
+
+.landing {
+  flex: 1;
+  background: var(--color-page);
+}
+
 /* --- Sign-in error -------------------------------------------------------- */
 
 .sign-in-error {
