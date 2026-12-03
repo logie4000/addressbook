@@ -104,6 +104,9 @@ Resources:
             ProjectionType: ALL
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
+      # Refuses DeleteTable until this is switched off, so the data can't be
+      # deleted by accident or by a bad template.
+      DeletionProtectionEnabled: true
 
   AddressesTable:
     Type: AWS::DynamoDB::Table
@@ -120,6 +123,9 @@ Resources:
           KeyType: HASH
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
+      # Refuses DeleteTable until this is switched off, so the data can't be
+      # deleted by accident or by a bad template.
+      DeletionProtectionEnabled: true
 
   # --- API -------------------------------------------------------------------
 
@@ -143,6 +149,18 @@ Resources:
       ApiId: !Ref Api
       StageName: $default
       AutoDeploy: true
+      # Caps how fast anyone can call the API, so a flood of requests can't
+      # run up the bill or use all of the account's Lambda capacity. Far above
+      # what a few people clicking around need. Requests over the limit get
+      # 429 Too Many Requests.
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 50
+      RouteSettings:
+        # The health check needs no sign-in and starts Rails, so keep it tight.
+        GET /up:
+          ThrottlingRateLimit: 1
+          ThrottlingBurstLimit: 5
 
   ApiIntegration:
     Type: AWS::ApiGatewayV2::Integration
@@ -172,6 +190,10 @@ Resources:
       RouteKey: ANY /{proxy+}
       AuthorizationType: JWT
       AuthorizerId: !Ref ApiAuthorizer
+      # Only access tokens carry a scope claim, so this also turns away ID
+      # tokens, which would otherwise pass the audience check.
+      AuthorizationScopes:
+        - openid
       Target: !Sub integrations/${ApiIntegration}
 
   HealthCheckRoute:
@@ -330,6 +352,7 @@ Resources:
           Compress: true
           # AWS managed policy "CachingOptimized"
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt SpaRewriteFunction.FunctionARN
@@ -345,6 +368,45 @@ Resources:
             # along everything except Host (API Gateway needs its own).
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+
+  # Security headers on every response. The Content-Security-Policy lets the
+  # page load scripts only from this site and talk only to this site and
+  # Cognito, so injected script can't run or send tokens elsewhere. Styles
+  # allow 'unsafe-inline' because Angular adds component styles inline.
+  # If the app starts loading something from another host, add it here.
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub addressbook-${StageName}-security-headers
+        Comment: Address Book security headers
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: false
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub >-
+              default-src 'self';
+              script-src 'self';
+              style-src 'self' 'unsafe-inline';
+              img-src 'self' data:;
+              font-src 'self' data:;
+              connect-src 'self' https://cognito-idp.${AWS::Region}.amazonaws.com https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com;
+              object-src 'none';
+              base-uri 'self';
+              frame-ancestors 'none';
+              form-action 'self'
 
   # --- Sign-in ---------------------------------------------------------------
 
@@ -359,6 +421,9 @@ Resources:
     Properties:
       UserPoolName: !Sub addressbook-${StageName}
       UserPoolTier: LITE
+      # Refuses DeleteUserPool until switched off. Cognito has no backups, so
+      # losing the pool would mean recreating every account.
+      DeletionProtection: ACTIVE
       UsernameAttributes:
         - email
       AutoVerifiedAttributes:
@@ -463,6 +528,8 @@ Resources:
         - x86_64
       MemorySize: 256
       Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref PreSignUpLogGroup
       Policies:
         - Statement:
             - Effect: Allow
@@ -471,6 +538,15 @@ Resources:
                 - cognito-idp:AdminLinkProviderForUser
               # Can't name the pool itself: it refers to this function.
               Resource: !Sub arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+
+  # Two weeks of logs instead of forever. (Named differently from the log
+  # group Lambda created by itself, which can be deleted once this is live.)
+  PreSignUpLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: HasGoogle
+    Properties:
+      LogGroupName: !Sub /aws/lambda/addressbook-${StageName}-pre-sign-up
+      RetentionInDays: 14
 
   PreSignUpInvokePermission:
     Type: AWS::Lambda::Permission

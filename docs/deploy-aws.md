@@ -348,4 +348,7 @@ sam delete --stack-name addressbook-production
 
 This removes the function, API, CloudFront distribution and logs. The two
 DynamoDB tables, the S3 bucket, the Cognito user pool and the SSM parameter
-stay behind; delete them in the console if you no longer want them.
+stay behind; delete them in the console if you no longer want them. The
+tables and the user pool have deletion protection turned on, so switch it off
+first: for each table, **Additional settings > Deletion protection > Turn
+off**; for the user pool, **Settings > Deletion protection > Deactivate**.
