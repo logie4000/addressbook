@@ -28,7 +28,49 @@ describe('AddressIndexComponent', () => {
 
   afterEach(() => localStorage.removeItem('addressbook.addressView'));
 
-  it('switches between cards and list, and remembers the choice', () => {
+  /** Answers the list request, as the API would once it's awake. */
+  async function respondWithList(body: unknown[] = []): Promise<void> {
+    TestBed.inject(HttpTestingController)
+      .expectOne((r) => r.url.endsWith('/addresses'))
+      .flush(body);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows a spinner, not "No addresses yet", until the list arrives', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('app-loading [role="status"]')?.textContent).toContain('Loading addresses');
+    expect(page.textContent).not.toContain('No addresses yet');
+
+    await respondWithList([]);
+
+    expect(page.querySelector('app-loading')).toBeNull();
+    expect(page.textContent).toContain('No addresses yet');
+  });
+
+  it('says the list could not be loaded, and tries again on request', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const page: HTMLElement = fixture.nativeElement;
+    http
+      .expectOne((r) => r.url.endsWith('/addresses'))
+      .flush('down', { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector('app-loading')).toBeNull();
+    expect(page.querySelector('.load-error')?.textContent).toContain("addresses couldn't be loaded");
+    expect(page.textContent).not.toContain('No addresses yet');
+
+    (page.querySelector('.load-error button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('app-loading')).not.toBeNull();
+    await respondWithList([]);
+    expect(page.querySelector('.load-error')).toBeNull();
+    expect(page.textContent).toContain('No addresses yet');
+  });
+
+  it('switches between cards and list, and remembers the choice', async () => {
+    await respondWithList();
     const page: HTMLElement = fixture.nativeElement;
     const button = (label: string) =>
       Array.from(page.querySelectorAll('.view-switch button')).find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement;

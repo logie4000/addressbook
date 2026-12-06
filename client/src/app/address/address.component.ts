@@ -11,13 +11,14 @@ import { ActivatedRoute } from '@angular/router';
 import { AddressService } from '../models/address.service';
 import { Person } from '../models/person';
 import { IconComponent } from '../shared/icon/icon.component';
+import { LoadingComponent } from '../shared/loading/loading.component';
 import { PersonService } from '../models/person.service';
 import { HouseholdForm, sortChildren } from '../shared/household/household-form';
 import { HouseholdFieldsComponent } from '../shared/household/household-fields.component';
 
 @Component({
   selector: 'app-address',
-  imports: [ReactiveFormsModule, DatePipe, IconComponent, HouseholdFieldsComponent],
+  imports: [ReactiveFormsModule, DatePipe, IconComponent, LoadingComponent, HouseholdFieldsComponent],
   templateUrl: './address.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './address.component.css',

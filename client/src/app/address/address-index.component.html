@@ -25,7 +25,16 @@
         </div>
       </div>
     </div>
-    <app-address-list [itemList]="getValues()" [view]="view()" />
+    @if (firstLoad()) {
+      <app-loading label="Loading addresses…" />
+    } @else if (loadFailed()) {
+      <div class="load-error" role="alert">
+        <p>The addresses couldn't be loaded.</p>
+        <button type="button" class="text-button" (click)="retry()">Try again</button>
+      </div>
+    } @else {
+      <app-address-list [itemList]="getValues()" [view]="view()" />
+    }
   </section>
 
   <aside class="panel" [hidden]="!panelOpen()" aria-label="Address details">

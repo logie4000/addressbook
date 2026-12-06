@@ -1,5 +1,5 @@
 @if (isLoading()) {
-  <p class="muted">Loading…</p>
+  <app-loading label="Loading person…" />
 } @else if (error()) {
   <p class="muted">This person couldn't be loaded.</p>
 } @else if (model(); as person) {

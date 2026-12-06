@@ -3,7 +3,16 @@
     <div class="page-heading">
       <h1>People</h1>
     </div>
-    <app-person-list [itemList]="getValues()" />
+    @if (firstLoad()) {
+      <app-loading label="Loading people…" />
+    } @else if (loadFailed()) {
+      <div class="load-error" role="alert">
+        <p>People couldn't be loaded.</p>
+        <button type="button" class="text-button" (click)="retry()">Try again</button>
+      </div>
+    } @else {
+      <app-person-list [itemList]="getValues()" />
+    }
   </section>
 
   <aside class="panel" [hidden]="!panelOpen()" aria-label="Person details">
