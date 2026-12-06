@@ -1,5 +1,5 @@
 @if (isLoading()) {
-  <p class="muted">Loading…</p>
+  <app-loading label="Loading address…" />
 } @else if (error()) {
   <p class="muted">This address couldn't be loaded.</p>
 } @else if (model(); as address) {

@@ -5,12 +5,13 @@ import { Person } from '../models/person';
 import { fullCityStateZip, fullStreetAddress } from '../models/address';
 import { PersonService } from '../models/person.service';
 import { IconComponent } from '../shared/icon/icon.component';
+import { LoadingComponent } from '../shared/loading/loading.component';
 import { HouseholdForm, sortChildren } from '../shared/household/household-form';
 import { HouseholdFieldsComponent } from '../shared/household/household-fields.component';
 
 @Component({
   selector: 'app-person',
-  imports: [RouterLink, IconComponent, HouseholdFieldsComponent],
+  imports: [RouterLink, IconComponent, LoadingComponent, HouseholdFieldsComponent],
   templateUrl: './person.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './person.component.css',

@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
 import { IconComponent } from '../shared/icon/icon.component';
+import { LoadingComponent } from '../shared/loading/loading.component';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { ModelIndexComponent } from '../shared/model-index.component';
 import { Address } from '../models/address';
@@ -14,7 +15,7 @@ const VIEW_KEY = 'addressbook.addressView';
 
 @Component({
   selector: 'app-address-index',
-  imports: [IconComponent, AddressListComponent, RouterOutlet, RouterLink],
+  imports: [LoadingComponent, IconComponent, AddressListComponent, RouterOutlet, RouterLink],
   templateUrl: './address-index.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './address-index.component.css',

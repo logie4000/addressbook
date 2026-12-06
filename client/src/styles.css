@@ -82,6 +82,38 @@ h1 {
   color: var(--color-accent);
 }
 
+/* --- List couldn't load (Addresses, People) ------------------------------- */
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.load-error p {
+  margin: 0;
+}
+
+.text-button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.375rem;
+  background: var(--color-accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.text-button:hover,
+.text-button:focus-visible {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+}
+
 /* --- Icon buttons (edit, delete, close, add, save) ------------------------ */
 
 .icon-button {

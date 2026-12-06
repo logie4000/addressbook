@@ -1,5 +1,6 @@
 import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { IconComponent } from '../shared/icon/icon.component';
+import { LoadingComponent } from '../shared/loading/loading.component';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { ModelIndexComponent } from '../shared/model-index.component';
 import { PersonService } from '../models/person.service';
@@ -8,7 +9,7 @@ import { PersonListComponent } from './person-list/person-list.component';
 
 @Component({
   selector: 'app-person-index',
-  imports: [IconComponent, PersonListComponent, RouterOutlet, RouterLink],
+  imports: [LoadingComponent, IconComponent, PersonListComponent, RouterOutlet, RouterLink],
   templateUrl: './person-index.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './person-index.component.css',

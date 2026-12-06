@@ -39,4 +39,19 @@ export abstract class ModelIndexComponent<Model> {
   isLoading = computed(() => this.loadComponentResource.isLoading());
   error = computed(() => this.loadComponentResource.error());
   values = this.loadComponentResource.value;
+
+  /**
+   * True until the first list arrives (or fails), so the page shows a spinner
+   * rather than "No addresses yet." A reload after a save keeps the list on screen.
+   */
+  firstLoad = computed(
+    () => this.loadComponentResource.isLoading() && !this.loadComponentResource.hasValue(),
+  );
+
+  /** True when the list couldn't be fetched and there's nothing to show. */
+  loadFailed = computed(() => !this.firstLoad() && !!this.error() && !this.loadComponentResource.hasValue());
+
+  retry(): void {
+    this.loadComponentResource.reload();
+  }
 }
