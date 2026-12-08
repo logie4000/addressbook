@@ -4,7 +4,7 @@ source "https://rubygems.org"
 gem "rails", "~> 8.1.2"
 
 # Use Amazon DynamoDB for storage, through Dynamoid's ActiveModel-style ORM
-gem "dynamoid", "~> 3.11"
+gem "dynamoid", "~> 3.15"
 gem "aws-sdk-dynamodb", "~> 1.187"
 
 # Run the Rails app inside AWS Lambda, behind API Gateway [https://lamby.cloud]
