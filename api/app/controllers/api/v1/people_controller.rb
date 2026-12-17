@@ -108,16 +108,20 @@ class Api::V1::PeopleController < ApplicationController
     end
 
     # Fills in the defaults a new household gets: the address is addressed to
-    # this person, and a spouse or child with no last name takes theirs.
+    # this person, the spouse shares it, and a spouse or child with no last
+    # name takes theirs.
     def link_family(person)
       if person.address && person.address.addressee.nil?
         person.address.addressee = person
         person.address.save
       end
 
-      if person.spouse && person.spouse.lastName.blank?
-        person.spouse.lastName = person.lastName
-        person.spouse.save
+      # The spouse lives at the same address and is married back to this person.
+      if (spouse = person.spouse)
+        spouse.lastName = person.lastName if spouse.lastName.blank?
+        spouse.address = person.address
+        spouse.spouse = person
+        spouse.save
       end
 
       person.children.each do |child|

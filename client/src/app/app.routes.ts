@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AddressIndexComponent } from './address/address-index.component';
 import { AddressComponent } from './address/address.component';
+import { AddressNewComponent } from './address/address-new.component';
 import { PersonIndexComponent } from './person/person-index.component';
 import { PersonComponent } from './person/person.component';
 import { LandingComponent } from './landing/landing.component';
@@ -21,8 +22,11 @@ export const routes: Routes = [
     path: 'addresses',
     component: AddressIndexComponent,
     canActivate: [signedIn],
-    // An address's details open in a panel beside the cards.
-    children: [{ path: ':id', component: AddressComponent }],
+    // An address's details, or the new address form, open in a panel beside the cards.
+    children: [
+      { path: 'new', component: AddressNewComponent },
+      { path: ':id', component: AddressComponent },
+    ],
   },
   {
     path: 'people',

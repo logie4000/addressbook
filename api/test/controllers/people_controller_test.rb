@@ -49,7 +49,38 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     assert_equal "7 Pine Rd", dee.address.street1
     assert_equal dee.id, dee.address.addressee_id
     assert_equal "Delta", dee.spouse.lastName
+    assert_equal dee.address_id, dee.spouse.address_id
+    assert_equal dee.id, dee.spouse.spouse_id
     assert_equal({ "Fay" => "Delta", "Gus" => "Other" }, dee.children.to_h { |c| [ c.firstName, c.lastName ] })
+  end
+
+  test "a new household shows up in the address list with its people" do
+    post api_v1_people_url, params: { person: {
+      firstName: "Dee", lastName: "Delta", suffix: "",
+      address_attributes: { street1: "7 Pine Rd", city: "Capital City", state: "ST", zip: "12345" },
+      spouse_attributes: { firstName: "Eve", lastName: "" },
+      children_attributes: [ { firstName: "Fay", lastName: "" } ]
+    } }, as: :json
+    assert_response :created
+    address_id = response.parsed_body["address_id"]
+    assert address_id.present?
+
+    get api_v1_address_url(address_id), as: :json
+    assert_response :success
+    body = response.parsed_body
+    assert_equal "Dee", body.dig("addressee", "firstName")
+    assert_equal "Eve", body.dig("addressee", "spouse", "firstName")
+    assert_equal [ "Fay" ], body.dig("addressee", "children").map { |c| c["firstName"] }
+  end
+
+  test "creating a household with a bad last sent saves nothing" do
+    assert_no_difference([ "Person.count", "Address.count" ]) do
+      post api_v1_people_url, params: { person: {
+        firstName: "Dee", lastName: "Delta",
+        address_attributes: { street1: "7 Pine Rd", city: "Capital City", lastSent: "someday" }
+      } }, as: :json
+    end
+    assert_response :unprocessable_content
   end
 
   test "should show person" do
