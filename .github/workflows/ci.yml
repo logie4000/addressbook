@@ -110,7 +110,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          # Node 24 comes with npm 11, the npm Dependabot uses. npm 10 (Node 22)
+          # rejects npm 11 lockfiles ("Missing: chokidar@... from lock file").
+          node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
 
