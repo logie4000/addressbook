@@ -5,7 +5,7 @@
 #   scripts/deploy-site.sh                 # stack "addressbook-production"
 #   STACK_NAME=addressbook-staging scripts/deploy-site.sh
 #
-# Needs the AWS CLI (signed in), Node.js and npm.
+# Needs the AWS CLI (signed in), Node.js 24 and npm 11 or later.
 set -euo pipefail
 
 STACK_NAME="${STACK_NAME:-addressbook-production}"

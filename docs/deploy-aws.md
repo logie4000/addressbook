@@ -34,8 +34,8 @@ stack leaves your data and files in place.
 1. **Install the tools** on your computer:
    [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html),
    [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html),
-   Docker (SAM uses it to build the image), and Node.js 22 (to build the
-   site).
+   Docker (SAM uses it to build the image), and Node.js 24 with npm 11 (to
+   build the site; npm 10 can't install from the lockfile Dependabot writes).
 
 2. **Sign the CLI in to your account.** Use an IAM user or IAM Identity Center
    user with administrator access, not the root user:
