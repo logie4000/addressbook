@@ -1,0 +1,32 @@
+<div class="address-fields" [formGroup]="form()">
+  <label>
+    Street
+    <input formControlName="street1" autocomplete="address-line1" />
+  </label>
+  <label>
+    Street, line 2
+    <input formControlName="street2" autocomplete="address-line2" />
+  </label>
+  <div class="field-row">
+    <label class="grow">
+      City
+      <input formControlName="city" autocomplete="address-level2" />
+    </label>
+    <label class="short">
+      State
+      <input formControlName="state" autocomplete="address-level1" />
+    </label>
+    <label class="medium">
+      ZIP
+      <input formControlName="zip" autocomplete="postal-code" />
+    </label>
+  </div>
+  <label class="medium">
+    Last sent
+    <input type="date" formControlName="lastSent" />
+  </label>
+  <label>
+    Notes
+    <textarea formControlName="comments" rows="3"></textarea>
+  </label>
+</div>

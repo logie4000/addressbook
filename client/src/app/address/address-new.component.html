@@ -1,0 +1,23 @@
+<form class="edit-form" [formGroup]="form" (ngSubmit)="saveAddress()">
+  <h2>New address</h2>
+
+  <app-household-fields [household]="household" />
+  <h3 class="form-section">Address</h3>
+  <app-address-fields [form]="form" />
+
+  @if (showRequired) {
+    <p class="form-error" role="alert">Street, city and every first name are required.</p>
+  }
+  @if (saveError()) {
+    <p class="form-error" role="alert">{{ saveError() }}</p>
+  }
+
+  <div class="form-actions">
+    <button type="submit" class="icon-button primary" title="Save" aria-label="Save" [disabled]="saving()">
+      <app-icon name="save" />
+    </button>
+    <button type="button" class="icon-button" title="Cancel" aria-label="Cancel" (click)="cancel()">
+      <app-icon name="close" />
+    </button>
+  </div>
+</form>

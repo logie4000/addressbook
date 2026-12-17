@@ -19,6 +19,10 @@ export abstract class ModelService<Model> {
     return payload;
   }
 
+  create(body: unknown): Observable<Model> {
+    return this.http.post<Model>(this.endpointUrl, body);
+  }
+
   update(id: string, body: unknown): Observable<Model> {
     return this.http.patch<Model>(`${this.endpointUrl}/${id}`, body);
   }

@@ -516,7 +516,8 @@ h1 {
   margin: 0;
 }
 
-.household-fields {
+.household-fields,
+.address-fields {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

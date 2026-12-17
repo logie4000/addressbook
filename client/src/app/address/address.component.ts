@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ModelComponent } from '../shared/model.component';
 import {
   Address,
@@ -15,10 +15,12 @@ import { LoadingComponent } from '../shared/loading/loading.component';
 import { PersonService } from '../models/person.service';
 import { HouseholdForm, sortChildren } from '../shared/household/household-form';
 import { HouseholdFieldsComponent } from '../shared/household/household-fields.component';
+import { AddressFieldsComponent } from '../shared/address-fields/address-fields.component';
+import { addressFields, addressForm } from '../shared/address-fields/address-form';
 
 @Component({
   selector: 'app-address',
-  imports: [ReactiveFormsModule, DatePipe, IconComponent, LoadingComponent, HouseholdFieldsComponent],
+  imports: [ReactiveFormsModule, DatePipe, IconComponent, LoadingComponent, HouseholdFieldsComponent, AddressFieldsComponent],
   templateUrl: './address.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './address.component.css',
@@ -28,30 +30,14 @@ export class AddressComponent extends ModelComponent<Address> {
     super(activatatedRoute, modelService);
   }
 
-  form = new FormGroup({
-    street1: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    street2: new FormControl('', { nonNullable: true }),
-    city: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    state: new FormControl('', { nonNullable: true }),
-    zip: new FormControl('', { nonNullable: true }),
-    lastSent: new FormControl('', { nonNullable: true }),
-    comments: new FormControl('', { nonNullable: true }),
-  });
+  form = addressForm();
 
   override startEdit(): void {
     const address = this.model();
     if (!address) {
       return;
     }
-    this.form.reset({
-      street1: address.street1 ?? '',
-      street2: address.street2 ?? '',
-      city: address.city ?? '',
-      state: address.state ?? '',
-      zip: address.zip ?? '',
-      lastSent: address.lastSent ?? '',
-      comments: address.comments ?? '',
-    });
+    this.form.reset(addressForm(address).getRawValue());
     if (address.addressee) {
       this.household.load(address.addressee);
     }
@@ -70,10 +56,7 @@ export class AddressComponent extends ModelComponent<Address> {
       this.household.markAllAsTouched();
       return;
     }
-    const values = this.form.getRawValue();
-    const fields = Object.fromEntries(
-      Object.entries(values).map(([key, value]) => [key, value.trim()]),
-    );
+    const fields = addressFields(this.form);
 
     if (addressee) {
       // One request saves the household and, nested in it, the address.

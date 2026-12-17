@@ -185,4 +185,87 @@ describe('Editing records in the details panel', () => {
     expect(http.match((req) => req.method === 'PATCH').length).toBe(0);
     expect(panel().textContent).toContain('Every person needs a first name.');
   });
+  it('adds a new address with its household, then shows it', async () => {
+    await harness.navigateByUrl('/addresses');
+    await settle(() => []);
+
+    (harness.routeNativeElement!.querySelector('a[aria-label="New address"]') as HTMLAnchorElement).click();
+    await settle(() => []);
+    expect(TestBed.inject(Router).url).toBe('/addresses/new');
+    expect(panel().querySelector('form h2')?.textContent).toContain('New address');
+    expect(field('street1').value).toBe('');
+
+    type(field('firstName'), ' Dana ');
+    type(field('lastName'), 'Lee');
+    button('Add spouse').click();
+    harness.detectChanges();
+    type(input(3), 'Sam');
+    button('Add child').click();
+    harness.detectChanges();
+    type(input(5), 'Kit');
+    type(field('street1'), '3 Oak Lane');
+    type(field('city'), 'Ogdenville');
+    type(field('zip'), '12345');
+    button('Save').click();
+    seen = [];
+    const created = { ...address, id: 'a9' };
+    await settle((req) =>
+      req.request.method === 'POST' ? { id: 'p9', address_id: 'a9' } : req.request.url.endsWith('/a9') ? created : [created],
+    );
+
+    const post = seen.find((req) => req.request.method === 'POST')!;
+    expect(post.request.url).toMatch(/people$/);
+    expect(post.request.body.person).toEqual({
+      firstName: 'Dana',
+      lastName: 'Lee',
+      suffix: '',
+      spouse_attributes: { firstName: 'Sam', lastName: 'Lee' },
+      children_attributes: [{ firstName: 'Kit', lastName: 'Lee' }],
+      address_attributes: jasmine.objectContaining({ street1: '3 Oak Lane', city: 'Ogdenville', zip: '12345', lastSent: '' }),
+    });
+    // The list fetches again and the panel shows the new address.
+    expect(TestBed.inject(Router).url).toBe('/addresses/a9');
+    expect(seen.some((req) => req.request.method === 'GET' && req.request.url.endsWith('/addresses'))).toBeTrue();
+    expect(panel().querySelector('form')).toBeNull();
+  });
+
+  it('does not add an address without a name, street and city', async () => {
+    await harness.navigateByUrl('/addresses/new');
+    await settle(() => []);
+
+    button('Save').click();
+    harness.detectChanges();
+
+    expect(http.match((req) => req.method === 'POST').length).toBe(0);
+    expect(panel().textContent).toContain('Street, city and every first name are required.');
+  });
+
+  it('shows why a new address could not be saved, and keeps the form', async () => {
+    await harness.navigateByUrl('/addresses/new');
+    await settle(() => []);
+
+    type(field('firstName'), 'Dana');
+    type(field('street1'), '3 Oak Lane');
+    type(field('city'), 'Ogdenville');
+    button('Save').click();
+    http
+      .expectOne((req) => req.method === 'POST')
+      .flush({ 'address.lastSent': ['is not a date'] }, { status: 422, statusText: 'Unprocessable Content' });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(panel().textContent).toContain("This couldn't be saved: address.lastSent is not a date.");
+    expect(field('street1').value).toBe('3 Oak Lane');
+    expect(TestBed.inject(Router).url).toBe('/addresses/new');
+  });
+
+  it('cancelling a new address closes the panel', async () => {
+    await harness.navigateByUrl('/addresses/new');
+    await settle(() => []);
+
+    button('Cancel').click();
+    await settle(() => []);
+
+    expect(TestBed.inject(Router).url).toBe('/addresses');
+  });
 });
